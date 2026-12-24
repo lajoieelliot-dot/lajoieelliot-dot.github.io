@@ -74,9 +74,9 @@ const lancer = async () => {
     const paquet = async (n, nom = n) => { try { G.copyToFS('/tmp/' + nom + '.pck', await (await suite(PAQUETS[n])).arrayBuffer()); window[nom] = true; } catch (e) { console.warn(e); } };
     // si l'iPhone a fermé le jeu pendant le chargement de la grande église, on prend la légère au lancement suivant
     const memo = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
-    if (memo('essai') === '1') memo('legere', '1'); document.addEventListener('visibilitychange', () => { if (document.hidden) memo('essai', '0'); });   // fermé exprès : ce n'est pas un plantage
-    const legere = memo('legere') === '1'; if (!legere) memo('essai', '1');
-    await paquet(legere ? 'egliselegere' : 'eglise', 'eglise'); await paquet('objets'); await attendre(12000); memo('essai', '0');
+    if (memo('essai') === '1') memo(memo('legere') === '1' ? 'mini' : 'legere', '1'); document.addEventListener('visibilitychange', () => { if (document.hidden) memo('essai', '0'); });   // fermé exprès : ce n'est pas un plantage
+    const legere = memo('legere') === '1'; memo('essai', '1'); const mini = memo('mini') === '1';   // deux plantages de suite : on garde l'église légère et le train, sans la galerie
+    await paquet(legere ? 'egliselegere' : 'eglise', 'eglise'); await paquet('train'); if (!mini) await paquet('objets'); await attendre(12000); memo('essai', '0');
     for (const n of ['zombie', 'goliath']) for (const f of PAQUETS[n]) { if (window.veut && !window[window.veut]) break; await lire(f); }   // rangés d'avance dans le téléphone, sans occuper la mémoire
     for (;;) { if (PAQUETS[window.veut] && !window[window.veut]) await paquet(window.veut); await attendre(200); }
   } catch (e) { echec(e); }
