@@ -11,16 +11,22 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0a0b0d;color:#f4e8d6;
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;-webkit-touch-callout:none}
 .ecran{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:16px;padding:max(24px,env(safe-area-inset-top)) 24px max(24px,env(safe-area-inset-bottom));background:#0a0b0d;text-align:center;overflow:auto}
 .ecran[hidden]{display:none}
-.ecran img{width:min(78vw,46vh);height:auto}
+.ecran img{flex:none;width:min(64vw,34vh);height:auto}
 progress{width:min(70vw,360px);height:8px;accent-color:#e25c28}
 ol{margin:0;padding-left:1.4em;text-align:left;max-width:320px}li{margin:8px 0}
 svg{width:20px;height:20px;vertical-align:-3px}
+h1{font-size:24px;line-height:1.2;margin:0}p{margin:0 0 14px;max-width:320px}
+button[hidden]{display:none}
 button{font:inherit;color:#c9b9a2;background:none;border:1px solid #4a4038;border-radius:10px;padding:12px 18px;min-height:44px}
+.fort{background:#e25c28;color:#140a05;border-color:#e25c28}
 small{color:#a3978a;font-weight:500}
 </style></head><body>
 <canvas id="canvas" tabindex="0"></canvas>
 <div class="ecran" id="poser" hidden><img src="coyote.jpg" alt="Coyote, moteur de jeu" width="720" height="720">
-<ol><li>Appuie sur Partager <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 15V3m0 0L8 7m4-4 4 4M6 11H5v10h14V11h-1"/></svg></li><li>Choisis « Sur l'écran d'accueil »</li><li>Ouvre Missions 42 avec sa nouvelle icône</li></ol>
+<h1>Installe Missions 42</h1>
+<div id="ailleurs" hidden><p>Tu n'es pas dans Safari. Copie le lien, ouvre <b>Safari</b> et colle-le dans la barre d'adresse.</p><button class="fort" id="copier">Copier le lien</button></div>
+<ol id="etapes"><li>Appuie sur <b>Partager</b> <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 15V3m0 0L8 7m4-4 4 4M6 11H5v10h14V11h-1"/></svg><br><small>Tu ne le vois pas ? Appuie d'abord sur <b>•••</b> en bas de Safari.</small></li><li>Fais défiler et choisis <b>Sur l'écran d'accueil</b><br><small>Il est parfois sous « En voir plus ».</small></li><li>Appuie sur <b>Ajouter</b>, puis ouvre l'icône <b>Missions 42</b></li></ol>
+<button class="fort" id="installer" hidden>Installer</button>
 <button id="ici">Jouer ici sans installer</button></div>
 <div class="ecran" id="attente" role="status" hidden><img src="coyote.jpg" alt="Coyote, moteur de jeu" width="720" height="720"><progress id="barre" max="100" value="0" aria-label="Chargement"></progress><span id="texte">Chargement…</span><small id="note"></small></div>
 <script src="godot.js"></script>
@@ -76,5 +82,12 @@ const lancer = async () => {
   } catch (e) { echec(e); }
 };
 $('ici').onclick = lancer;
+// iPhone : seul Safari (et les grands navigateurs) sait poser l'icône ; Android : vrai bouton d'installation
+const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+if (ios && !/Safari\//.test(ua)) { $('ailleurs').hidden = false; $('etapes').hidden = true; }
+$('copier').onclick = async () => { try { await navigator.clipboard.writeText(location.href); $('copier').textContent = 'Lien copié'; } catch { $('copier').textContent = location.host; } };
+let invite; addEventListener('beforeinstallprompt', e => { e.preventDefault(); invite = e; $('installer').hidden = false; $('etapes').hidden = true; });
+$('installer').onclick = () => invite?.prompt();
+addEventListener('appinstalled', () => { $('installer').hidden = true; });
 if (pose) lancer(); else $('poser').hidden = false;
 </script></body></html>
