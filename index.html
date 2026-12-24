@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Missions 42</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Missions 42"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0b0d"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icone180.png"><link rel="icon" href="icone192.png">
+<style>
+:root{color-scheme:dark}
+html,body{margin:0;height:100%;overflow:hidden;background:#0a0b0d;color:#f4e8d6;font:600 17px/1.45 system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;-webkit-touch-callout:none}
+.ecran{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:16px;padding:max(24px,env(safe-area-inset-top)) 24px max(24px,env(safe-area-inset-bottom));background:#0a0b0d;text-align:center;overflow:auto}
+.ecran[hidden]{display:none}
+.ecran img{width:min(78vw,46vh);height:auto}
+progress{width:min(70vw,360px);height:8px;accent-color:#e25c28}
+ol{margin:0;padding-left:1.4em;text-align:left;max-width:320px}li{margin:8px 0}
+svg{width:20px;height:20px;vertical-align:-3px}
+button{font:inherit;color:#c9b9a2;background:none;border:1px solid #4a4038;border-radius:10px;padding:12px 18px;min-height:44px}
+small{color:#a3978a;font-weight:500}
+</style></head><body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div class="ecran" id="poser" hidden><img src="coyote.jpg" alt="Coyote, moteur de jeu" width="720" height="720">
+<ol><li>Appuie sur Partager <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 15V3m0 0L8 7m4-4 4 4M6 11H5v10h14V11h-1"/></svg></li><li>Choisis « Sur l'écran d'accueil »</li><li>Ouvre Missions 42 avec sa nouvelle icône</li></ol>
+<button id="ici">Jouer ici sans installer</button></div>
+<div class="ecran" id="attente" role="status" hidden><img src="coyote.jpg" alt="Coyote, moteur de jeu" width="720" height="720"><progress id="barre" max="100" value="0" aria-label="Chargement"></progress><span id="texte">Chargement…</span><small id="note"></small></div>
+<script src="godot.js"></script>
+<script type="module">
+const FICHIERS = {"eglise0.bin": ["637272a832", 20000000], "eglise1.bin": ["deefc55185", 20000000], "eglise2.bin": ["3ebd0b3fff", 20000000], "eglise3.bin": ["a92a73bc99", 20000000], "eglise4.bin": ["22ceb49c43", 20000000], "eglise5.bin": ["81bdd012e6", 20000000], "eglise6.bin": ["df915b44c9", 5535720], "egliselegere0.bin": ["46e9182fa0", 20000000], "egliselegere1.bin": ["7b43036d3d", 20000000], "egliselegere2.bin": ["7acc90712f", 3527520], "goliath0.bin": ["a6dc4f9916", 20000000], "goliath1.bin": ["ccad2310f4", 20000000], "goliath2.bin": ["aaa58b22bb", 20000000], "goliath3.bin": ["8e498aa07e", 19064880], "jeu0.bin": ["814befa43e", 20000000], "jeu1.bin": ["839df52c64", 20000000], "jeu2.bin": ["d67345986c", 20000000], "jeu3.bin": ["eb0e3139f4", 14612200], "moteur.bin": ["4fc134728e", 9377158], "objets0.bin": ["63dfb1dec5", 20000000], "objets1.bin": ["0a92b08313", 20000000], "objets2.bin": ["3619a22f6a", 20000000], "objets3.bin": ["ce644e72fd", 5285400], "zombie0.bin": ["e13145bcfe", 20000000], "zombie1.bin": ["38f816d6a0", 20000000], "zombie2.bin": ["c3e6e3cfd0", 7259516]}, PAQUETS = {"eglise": ["eglise0.bin", "eglise1.bin", "eglise2.bin", "eglise3.bin", "eglise4.bin", "eglise5.bin", "eglise6.bin"], "egliselegere": ["egliselegere0.bin", "egliselegere1.bin", "egliselegere2.bin"], "goliath": ["goliath0.bin", "goliath1.bin", "goliath2.bin", "goliath3.bin"], "jeu": ["jeu0.bin", "jeu1.bin", "jeu2.bin", "jeu3.bin"], "moteur": ["moteur.bin"], "objets": ["objets0.bin", "objets1.bin", "objets2.bin", "objets3.bin"], "zombie": ["zombie0.bin", "zombie1.bin", "zombie2.bin"]};
+const $ = i => document.getElementById(i), texte = $('texte'), barre = $('barre'), vrai = window.fetch.bind(window), attendre = t => new Promise(f => setTimeout(f, t));
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.warn);
+const pose = matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches || navigator.standalone;
+const boite = await (window.caches ? caches.open('coyote-jeu').catch(() => null) : null);
+const cle = f => `${f}?v=${FICHIERS[f][0]}`;
+let recu = 0, total = 0;
+const avance = n => { recu += n; barre.value = 100 * recu / total; texte.textContent = `${Math.round(recu / 1e6)} Mo sur ${Math.round(total / 1e6)}`; };
+// un morceau : pris dans le téléphone s'il y est déjà, sinon téléchargé puis rangé
+const lire = async (f, compte = false) => {
+  const taille = FICHIERS[f][1];
+  const vu = boite && await boite.match(cle(f)); if (vu) { const b = await vu.blob(); if (b.size === taille) { if (compte) avance(taille); return b; } }
+  for (let essai = 1; ; essai++) {
+    let n = 0;
+    try {
+      const r = await vrai(cle(f)); if (!r.ok) throw new Error(f + ' ' + r.status);
+      const l = r.body.getReader(), m = [];
+      for (;;) { const {done, value} = await l.read(); if (done) break; m.push(value); n += value.length; if (compte) avance(value.length); }
+      const b = new Blob(m); if (b.size !== taille) throw new Error(f + ' incomplet');
+      if (boite) await boite.put(cle(f), new Response(b)).catch(console.warn);
+      return b;
+    } catch (e) { if (compte) avance(-n); if (essai > 5) throw e; texte.textContent = 'Connexion coupée, je réessaie…'; await attendre(1500 * essai); }
+  }
+};
+const suite = async (l, c) => { const o = []; for (const f of l) o.push(await lire(f, c)); return new Blob(o); };
+const echec = e => { console.error(e); $('attente').hidden = false; texte.textContent = 'Le jeu n\'a pas pu démarrer : ' + (e?.message ?? e); };
+for (const n of ['gesturestart', 'gesturechange', 'touchmove']) document.addEventListener(n, e => { if (!e.target.closest?.('.ecran')) e.preventDefault(); }, {passive: false});
+const lancer = async () => {
+  $('poser').hidden = true; $('attente').hidden = false;
+  try {
+    navigator.storage?.persist?.().catch(() => {});
+    if (boite) for (const k of await boite.keys()) { const u = new URL(k.url), f = u.pathname.split('/').pop(); if (FICHIERS[f]?.[0] !== u.searchParams.get('v')) await boite.delete(k); }
+    const manque = Engine.getMissingFeatures({threads: false}); if (manque.length) throw new Error('ce téléphone ne suffit pas (' + manque.join(', ') + ')');
+    const debut = [...PAQUETS.moteur, ...PAQUETS.jeu]; total = debut.reduce((s, f) => s + FICHIERS[f][1], 0);
+    if (!boite || !(await boite.match(cle(PAQUETS.jeu[0])))) $('note').textContent = 'Premier lancement : reste en Wi-Fi si tu peux.';
+    const moteur = await suite(PAQUETS.moteur, true); let jeu = await suite(PAQUETS.jeu, true); texte.textContent = 'Coyote démarre…';
+    window.fetch = (u, o) => { const n = String(u.url ?? u); return n.endsWith('godot.wasm') ? Promise.resolve(new Response(moteur.stream().pipeThrough(new DecompressionStream('gzip')), {headers: {'Content-Type': 'application/wasm'}})) : n.endsWith('jeu.pck') ? Promise.resolve(new Response(jeu)) : vrai(u, o); };
+    const G = new Engine({canvas: $('canvas'), executable: 'godot', mainPack: 'jeu.pck', canvasResizePolicy: 2, args: [], serviceWorker: '', focusCanvas: true, onExit: () => {}});
+    await G.startGame({onProgress: () => {}}); jeu = null;
+    $('attente').remove(); $('canvas').focus(); window.pret = true;
+    const paquet = async (n, nom = n) => { try { G.copyToFS('/tmp/' + nom + '.pck', await (await suite(PAQUETS[n])).arrayBuffer()); window[nom] = true; } catch (e) { console.warn(e); } };
+    // si l'iPhone a fermé le jeu pendant le chargement de la grande église, on prend la légère au lancement suivant
+    const memo = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } };
+    if (memo('essai') === '1') memo('legere', '1'); document.addEventListener('visibilitychange', () => { if (document.hidden) memo('essai', '0'); });   // fermé exprès : ce n'est pas un plantage
+    const legere = memo('legere') === '1'; if (!legere) memo('essai', '1');
+    await paquet(legere ? 'egliselegere' : 'eglise', 'eglise'); await paquet('objets'); await attendre(12000); memo('essai', '0');
+    for (const n of ['zombie', 'goliath']) for (const f of PAQUETS[n]) { if (window.veut && !window[window.veut]) break; await lire(f); }   // rangés d'avance dans le téléphone, sans occuper la mémoire
+    for (;;) { if (PAQUETS[window.veut] && !window[window.veut]) await paquet(window.veut); await attendre(200); }
+  } catch (e) { echec(e); }
+};
+$('ici').onclick = lancer;
+if (pose) lancer(); else $('poser').hidden = false;
+</script></body></html>
